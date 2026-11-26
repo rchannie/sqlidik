@@ -13,7 +13,7 @@ sqlidik/
   konten/     Sumber cerita dan basis data kasus. Diubah lalu dirakit menjadi konten.json.
   alat/       Skrip pengolah audio (olah_suara.py).
   suara_asli/ File audio asli sebelum diolah. Tidak ikut git.
-  DEPLOY.md   Panduan memasang ke Supabase, Railway, Vercel, dan membuat APK.
+  DEPLOY.md   Panduan memasang ke Supabase dan Vercel (server dan web) serta membuat APK. Semuanya paket gratis.
 ```
 
 Bagian penting di dalam `app/src`:
@@ -24,7 +24,7 @@ Bagian penting di dalam `app/src`:
 | `komponen/` | Komponen tampilan pixel: tombol, kotak, terminal query, mode blok, Peta Tabel, Lihat Proses. `gerak.tsx` berisi animasi pixel (melayang, denyut, goyang, stempel, konfeti) dan `latar.tsx` berisi latar bergerak (hujan, lampu kota, monitor). |
 | `mesin/` | Mesin SQL. `sqlite.ts` memakai expo-sqlite di HP, `sqlite.web.ts` memakai sql.js di browser. `periksa.ts` membandingkan hasil query siswa dengan query kunci. `proses.ts` memecah query menjadi tahapan untuk fitur Lihat Proses. |
 | `permainan/` | Aturan XP, koin, pangkat, streak, lencana, dan kunci berkas. Aturannya sama dengan `backend/app/permainan.py`. |
-| `data/` | Penyimpanan di perangkat, antrian sinkron, dan pengingat harian. |
+| `data/` | Penyimpanan di perangkat, antrian sinkron, main offline (dan penggabungannya ke akun), serta pengingat harian. |
 | `suara/` | Musik dan efek suara (expo-audio). `katalog.ts` berisi nama, pengganti, dan volume dasar setiap suara. `mesin.ts` memutar musik per layar dan efek. `berkas.ts` dibuat otomatis oleh `alat/olah_suara.py`. |
 | `konten/konten.json` | Hasil rakitan dari folder `konten/` di akar proyek. |
 
@@ -39,7 +39,7 @@ Bagian penting di dalam `app/src`:
 - Musik latar 8-bit per layar dan efek suara. Musik dan efek bisa dinyalakan, dimatikan, dan diatur volumenya di Pengaturan.
 - Animasi pixel bergaya patah-patah memakai Reanimated: hujan dan lampu kota di layar judul, kertas berayun di papan kasus, tersangka bergerak di layar tuduh, stempel, bintang, dan konfeti di layar hasil. Animasi otomatis mati kalau perangkat memakai pengaturan kurangi gerakan.
 - Tombol kembali ke menu awal di setiap tab (dan tombol kembali Android), jadi tidak perlu keluar akun untuk kembali ke layar judul.
-- Bisa dimainkan offline. Progres disimpan di HP lalu dikirim ke server saat online.
+- Dua cara bermain. **Main offline** tanpa akun: semua kasus, Kasus Harian, dan Ruang Arsip jalan tanpa internet, progres hanya di HP. **Akun online**: progres disimpan di HP lalu dikirim ke server saat online, dan bisa ikut Mode Kelas. Pemain offline bisa daftar atau masuk kapan saja, dan progres offline-nya ikut pindah ke akun.
 - Akun siswa dan guru. Akun guru hanya bisa dibuat dengan kode pendaftaran guru.
 - Mode Kelas: kode kelas, tugas bertenggat, kasus buatan guru, rekap konsep yang paling sering salah, siswa yang perlu perhatian, detail riwayat query per siswa, papan peringkat Kasus Harian, dan unduhan rekap CSV.
 - Semua fitur siswa dan guru tersedia di aplikasi Android maupun versi web.

@@ -189,6 +189,7 @@ export function Isian(props: TextInputProps & { label?: string; galat?: string |
         placeholderTextColor={gelap ? '#6E7E6F' : W.abu3}
         autoCapitalize="none"
         autoCorrect={false}
+        accessibilityLabel={label}
         {...sisa}
         onFocus={(e) => {
           setFokus(true);

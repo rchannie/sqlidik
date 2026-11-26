@@ -2,6 +2,11 @@
  * Toko data aplikasi: akun, progres, antrian sinkron, dan cache kelas.
  * Progres disimpan di perangkat lebih dulu (supaya bisa main offline), lalu dikirim ke server
  * lewat antrian saat online. Server menggabungkan dengan nilai terbesar, jadi aman dikirim ulang.
+ *
+ * Ada dua cara bermain:
+ * - Akun online: progres disinkronkan ke server dan bisa ikut Mode Kelas.
+ * - Main offline (tanpa akun): pemain memakai id 0 dan progres hanya ada di perangkat.
+ *   Saat pemain offline mendaftar atau masuk sebagai siswa, progresnya digabung ke akun itu.
  */
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
@@ -11,7 +16,7 @@ import { BERKAS, Kasus, Konsep, cariKasus } from '../konten';
 import { HarianLokal, ProgresLokal, Statistik, berkasTerbuka, hitungStatistik } from '../permainan/aturan';
 import { geserTanggal, harianUntuk, tanggalWIB } from '../permainan/waktu';
 import { aturPengingat } from './pengingat';
-import { bacaJson, simpanJson } from './simpan';
+import { bacaJson, hapus, simpanJson } from './simpan';
 import { bacaToken, simpanToken } from './token';
 
 export type Pengguna = {
@@ -79,9 +84,15 @@ export type Keadaan = {
   s: Simpanan | null;
   sinkron: { jalan: boolean; galat: string | null; terakhir: string | null };
   infoServer: { daftar_guru_terbuka: boolean } | null;
+  /** Profil main offline yang tersimpan di perangkat, dipakai tombol LANJUT OFFLINE di layar judul. */
+  profilOffline: Pengguna | null;
 };
 
-let keadaan: Keadaan = { siap: false, token: null, s: null, sinkron: { jalan: false, galat: null, terakhir: null }, infoServer: null };
+/** Id pemain yang main tanpa akun. Akun dari server selalu mulai dari 1. */
+export const ID_OFFLINE = 0;
+const KUNCI_PROFIL_OFFLINE = 'sqlidik:offline';
+
+let keadaan: Keadaan = { siap: false, token: null, s: null, sinkron: { jalan: false, galat: null, terakhir: null }, infoServer: null, profilOffline: null };
 const pendengar = new Set<() => void>();
 let jamSimpan: ReturnType<typeof setTimeout> | null = null;
 
@@ -118,6 +129,15 @@ export function useToko<T>(pilih: (k: Keadaan) => T): T {
 
 export function ambilKeadaan(): Keadaan {
   return keadaan;
+}
+
+/** Benar kalau pemain sedang main tanpa akun. */
+export function sedangOffline(s: Simpanan | null | undefined): boolean {
+  return !!s && s.pengguna.id === ID_OFFLINE;
+}
+
+export function useOffline(): boolean {
+  return useToko((k) => sedangOffline(k.s));
 }
 
 function idAcak(): string {
@@ -167,14 +187,38 @@ export async function mulai() {
   await muatAlamatServer();
   const token = await bacaToken();
   const p = await bacaJson<Pengguna | null>('sqlidik:pengguna', null);
-  if (token && p) {
+  const profilOffline = await bacaJson<Pengguna | null>(KUNCI_PROFIL_OFFLINE, null);
+  if (token && p && p.id !== ID_OFFLINE) {
     const s = await muatSimpanan(p);
-    ubah((k) => ({ ...k, siap: true, token, s }));
+    ubah((k) => ({ ...k, siap: true, token, s, profilOffline }));
     segarkanAkun();
+  } else if (p && p.id === ID_OFFLINE) {
+    const s = await muatSimpanan(p);
+    ubah((k) => ({ ...k, siap: true, s, profilOffline: p }));
   } else {
-    ubah((k) => ({ ...k, siap: true }));
+    ubah((k) => ({ ...k, siap: true, profilOffline }));
   }
   muatInfoServer();
+}
+
+/**
+ * Mulai atau lanjutkan main offline. Tanpa isian, profil offline yang tersimpan dipakai lagi.
+ * Progres offline sebelumnya (kalau ada) tetap dipakai.
+ */
+export async function mulaiOffline(isi?: { nama: string; avatar: string }) {
+  const lama = keadaan.profilOffline;
+  const nama = (isi?.nama ?? lama?.nama ?? '').trim().slice(0, 80);
+  if (!nama) throw new Error('Nama belum diisi.');
+  const p: Pengguna = {
+    id: ID_OFFLINE, nama, email: '', peran: 'siswa', sekolah: null,
+    avatar: isi?.avatar ?? lama?.avatar ?? 'pemain_01', penempatan: lama?.penempatan ?? null,
+  };
+  await simpanToken(null);
+  await simpanJson('sqlidik:pengguna', p);
+  await simpanJson(KUNCI_PROFIL_OFFLINE, p);
+  const s = await muatSimpanan(p);
+  ubah((k) => ({ ...k, token: null, s, profilOffline: p, sinkron: { jalan: false, galat: null, terakhir: null } }));
+  return s;
 }
 
 export async function muatInfoServer() {
@@ -187,22 +231,93 @@ export async function muatInfoServer() {
 }
 
 async function terimaAkun(token: string, p: Pengguna) {
+  // Progres main offline ikut pindah kalau pemain sedang offline lalu masuk sebagai siswa.
+  const offline = sedangOffline(keadaan.s) && p.peran === 'siswa' ? keadaan.s : null;
   await simpanToken(token);
   await simpanJson('sqlidik:pengguna', p);
-  const s = await muatSimpanan(p);
-  ubah((k) => ({ ...k, token, s }));
+  let s = await muatSimpanan(p);
   if (p.peran === 'siswa') {
     try {
       const data = await api('/api/sinkron', { token });
-      ubahS((x) => gabungServer(x, data));
+      s = gabungServer(s, data);
     } catch {
       // dicoba lagi saat sinkron berikutnya
     }
+    if (offline) {
+      // Simpanan offline yang masih menunggu ditulis tidak perlu lagi, isinya sudah dibawa ke akun.
+      if (jamSimpan) clearTimeout(jamSimpan);
+      jamSimpan = null;
+      s = gabungOffline(s, offline);
+      await simpanJson('sqlidik:data:' + p.id, s);
+      await hapus('sqlidik:data:' + ID_OFFLINE);
+      await hapus(KUNCI_PROFIL_OFFLINE);
+    }
+    ubah((k) => ({ ...k, token, s, profilOffline: offline ? null : k.profilOffline }));
     sinkron();
-    muatKelas();
+    muatKelas().catch(() => {});
   } else {
-    muatKasusGuruSendiri();
+    ubah((k) => ({ ...k, token, s }));
+    muatKasusGuruSendiri().catch(() => {});
   }
+}
+
+/** Menggabungkan progres main offline ke simpanan akun, lalu mengantrikan semuanya untuk dikirim. */
+export function gabungOffline(akun: Simpanan, off: Simpanan): Simpanan {
+  // Server hanya menerima Kasus Harian dan hari bermain 30 hari terakhir.
+  const batas = geserTanggal(tanggalWIB(), -30);
+  const antrian = { ...akun.antrian };
+
+  const progres = { ...akun.progres };
+  for (const [id, p] of Object.entries(off.progres)) {
+    progres[id] = gabungProgres(progres[id], p);
+    antrian.progres = tambahUnik(antrian.progres, id);
+  }
+
+  const harian = { ...akun.harian };
+  for (const [tgl, h] of Object.entries(off.harian)) {
+    if (!harian[tgl] || h.durasi_detik < harian[tgl].durasi_detik) harian[tgl] = h;
+    if (tgl >= batas) antrian.harian = tambahUnik(antrian.harian, tgl);
+  }
+
+  const hariAktif = { ...akun.hariAktif };
+  for (const [tgl, v] of Object.entries(off.hariAktif)) {
+    if (!hariAktif[tgl]) hariAktif[tgl] = v;
+    if (tgl >= batas) antrian.hariAktif = tambahUnik(antrian.hariAktif, tgl);
+  }
+
+  antrian.riwayat = [...akun.antrian.riwayat, ...off.antrian.riwayat].slice(-800);
+
+  let penempatan = akun.penempatan;
+  if (off.penempatan !== null && (penempatan === null || off.penempatan > penempatan)) {
+    penempatan = off.penempatan;
+    antrian.penempatan = true;
+  }
+
+  const konsepStat = { ...akun.konsepStat };
+  for (const [k, v] of Object.entries(off.konsepStat)) {
+    const a = konsepStat[k];
+    konsepStat[k] = a ? { benar: a.benar + v.benar, salah: a.salah + v.salah, beruntun: Math.max(a.beruntun, v.beruntun) } : v;
+  }
+
+  const lencanaDidapat = { ...akun.lencanaDidapat };
+  for (const [k, t] of Object.entries(off.lencanaDidapat)) {
+    if (!lencanaDidapat[k] || t < lencanaDidapat[k]) lencanaDidapat[k] = t;
+  }
+
+  return {
+    ...akun,
+    progres,
+    harian,
+    hariAktif,
+    penempatan,
+    pengguna: { ...akun.pengguna, penempatan },
+    antrian,
+    latihan: { ...akun.latihan, ...off.latihan },
+    konsepStat,
+    lencanaDidapat,
+    pengingat: off.pengingat.aktif && !akun.pengingat.aktif ? off.pengingat : akun.pengingat,
+    kasusTerakhir: off.kasusTerakhir ?? akun.kasusTerakhir,
+  };
 }
 
 export async function masuk(email: string, kata_sandi: string) {
@@ -225,9 +340,11 @@ export async function daftarGuru(isi: { nama: string; email: string; kata_sandi:
 
 export async function keluar() {
   const s = keadaan.s;
+  if (jamSimpan) clearTimeout(jamSimpan);
   if (s) await simpanJson('sqlidik:data:' + s.pengguna.id, s);
   await simpanToken(null);
   await simpanJson('sqlidik:pengguna', null);
+  // Progres main offline tetap di perangkat dan bisa dilanjutkan dari layar judul.
   ubah((k) => ({ ...k, token: null, s: null, sinkron: { jalan: false, galat: null, terakhir: null } }));
 }
 
@@ -256,6 +373,17 @@ async function segarkanAkun() {
 }
 
 export async function ubahProfil(isi: { nama?: string; avatar?: string; sekolah?: string }) {
+  if (sedangOffline(keadaan.s)) {
+    const lama = keadaan.s!.pengguna;
+    const nama = isi.nama === undefined ? lama.nama : isi.nama.trim().slice(0, 80);
+    if (!nama) throw new Error('Nama belum diisi.');
+    const p: Pengguna = { ...lama, nama, avatar: isi.avatar ?? lama.avatar };
+    await simpanJson('sqlidik:pengguna', p);
+    await simpanJson(KUNCI_PROFIL_OFFLINE, p);
+    ubahS((s) => ({ ...s, pengguna: p }));
+    ubah((k) => ({ ...k, profilOffline: p }));
+    return;
+  }
   const r = await api<{ pengguna: Pengguna }>('/api/auth/saya', { metode: 'PATCH', isi, token: keadaan.token });
   await simpanJson('sqlidik:pengguna', r.pengguna);
   ubahS((s) => ({ ...s, pengguna: r.pengguna }));
@@ -308,20 +436,23 @@ async function jalankanSinkron() {
   const { token, s } = keadaan;
   if (!token || !s || s.pengguna.peran !== 'siswa') return;
   const a = s.antrian;
-  const progresTerkirim = a.progres.map((id) => s.progres[id]).filter(Boolean);
-  const harianTerkirim = a.harian.map((t) => s.harian[t]).filter(Boolean);
+  // Batas per kiriman mengikuti batas di server. Sisanya dikirim pada putaran berikutnya.
+  const progresTerkirim = a.progres.slice(0, 500).map((id) => s.progres[id]).filter(Boolean);
+  const harianTerkirim = a.harian.slice(0, 100).map((t) => s.harian[t]).filter(Boolean);
   const riwayatTerkirim = a.riwayat.slice(0, 500);
+  const hariDikirim = a.hariAktif.slice(0, 100);
+  const terpotong = a.progres.length > 500 || a.harian.length > 100 || a.riwayat.length > 500 || a.hariAktif.length > 100;
   const kirim = {
     progres: progresTerkirim,
     riwayat: riwayatTerkirim,
     harian: harianTerkirim,
-    hari_aktif: a.hariAktif.map((t) => ({ tanggal: t, pemulihan: s.hariAktif[t]?.pemulihan ?? false })),
+    hari_aktif: hariDikirim.map((t) => ({ tanggal: t, pemulihan: s.hariAktif[t]?.pemulihan ?? false })),
     penempatan: a.penempatan ? s.penempatan : null,
   };
   const jejak = new Map(progresTerkirim.map((p) => [p.id_kasus, JSON.stringify(p)]));
   const jejakHarian = new Map(harianTerkirim.map((h) => [h.tanggal, JSON.stringify(h)]));
   const idRiwayat = new Set(riwayatTerkirim.map((r) => r.id));
-  const hariTerkirim = new Set(a.hariAktif);
+  const hariTerkirim = new Set(hariDikirim);
   const penempatanTerkirim = s.penempatan;
   ubah((k) => ({ ...k, sinkron: { ...k.sinkron, jalan: true } }));
   try {
@@ -338,6 +469,7 @@ async function jalankanSinkron() {
       return g;
     });
     ubah((k) => ({ ...k, sinkron: { jalan: false, galat: null, terakhir: new Date().toISOString() } }));
+    if (terpotong) setTimeout(() => sinkron(), 0);
   } catch (e) {
     if (e instanceof GalatApi && e.status === 401) {
       await keluar();

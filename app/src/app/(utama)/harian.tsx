@@ -95,7 +95,12 @@ export default function Harian() {
       ) : null}
 
       <JudulBagian>PAPAN PERINGKAT KELAS</JudulBagian>
-      {kelas.length === 0 ? (
+      {!token && kelas.length === 0 ? (
+        <Kotak isi={{ gap: 8 }}>
+          <Teks>Papan peringkat kelas butuh akun online. Daftar atau masuk, lalu gabung ke kelas gurumu untuk bersaing dengan teman sekelas.</Teks>
+          <Tombol label="DAFTAR ATAU MASUK" kecil varian="navy" onPress={() => router.push({ pathname: '/masuk', params: { tab: 'daftar' } })} />
+        </Kotak>
+      ) : kelas.length === 0 ? (
         <Kotak isi={{ gap: 8 }}>
           <Teks>Gabung ke kelas gurumu untuk melihat peringkat Kasus Harian bersama teman sekelas.</Teks>
           <Tombol label="GABUNG KELAS" kecil varian="navy" onPress={() => router.navigate('/kelas')} />

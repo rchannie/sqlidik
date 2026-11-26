@@ -26,3 +26,7 @@ if JWT_SEMENTARA:
 KODE_DAFTAR_GURU = os.getenv("KODE_DAFTAR_GURU", "").strip()
 MASA_TOKEN_HARI = int(os.getenv("MASA_TOKEN_HARI", "30"))
 ASAL_DIIZINKAN = [a.strip() for a in os.getenv("CORS_ORIGINS", "*").split(",") if a.strip()]
+# Vercel mengisi variabel VERCEL=1 di setiap deployment.
+DI_VERCEL = bool(os.getenv("VERCEL"))
+# Kalau diisi, /api/jaga hanya menerima panggilan yang membawa kunci ini (Vercel Cron mengirimnya otomatis).
+CRON_SECRET = os.getenv("CRON_SECRET", "").strip()

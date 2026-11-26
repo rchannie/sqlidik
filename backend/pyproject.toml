@@ -1,0 +1,18 @@
+# Dipakai Vercel untuk menemukan server dan memasang paket.
+# Daftar paket di sini harus sama dengan requirements.txt (yang dipakai saat menjalankan di laptop).
+[project]
+name = "sqlidik-api"
+version = "1.0.0"
+requires-python = "~=3.13.0"
+dependencies = [
+    "fastapi[standard]>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "bcrypt>=4.2",
+    "PyJWT>=2.9",
+    "python-dotenv>=1.0",
+]
+
+[tool.vercel]
+entrypoint = "main:app"

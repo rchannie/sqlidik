@@ -11,7 +11,7 @@ import { HudMenu, JudulBagian, Layar } from '../../komponen/layar';
 import { Bilah, Ikon, Isian, Judul, Kotak, Label, Lembar, Pesan, Teks, Tombol } from '../../komponen/ui';
 import { LENCANA, PANGKAT } from '../../konten';
 import { PENGINGAT_DIDUKUNG } from '../../data/pengingat';
-import { adaAntrian, aturPengingatHarian, keluar, sinkron, ubahProfil, useStatistik, useToko } from '../../data/toko';
+import { adaAntrian, aturPengingatHarian, keluar, sedangOffline, sinkron, ubahProfil, useStatistik, useToko } from '../../data/toko';
 import { waktuSingkat } from '../../permainan/waktu';
 import { efek, useMusikLayar } from '../../suara/mesin';
 import { LEBAR_GURU, LEBAR_HP, W } from '../../tema';
@@ -21,6 +21,7 @@ export default function Profil() {
   const sink = useToko((k) => k.sinkron);
   const st = useStatistik()!;
   const guru = s.pengguna.peran === 'guru';
+  const offline = sedangOffline(s);
   useMusikLayar(guru ? null : 'musik_peta');
   const [ubahAvatar, setUbahAvatar] = useState(false);
   const [ubahNama, setUbahNama] = useState(false);
@@ -60,8 +61,14 @@ export default function Profil() {
           </Pressable>
           <View style={{ flex: 1, gap: 6 }}>
             <Judul ukuran={12} warna={W.kertas}>{s.pengguna.nama.toUpperCase()}</Judul>
-            <Teks ukuran={15} warna={W.biruMuda}>{s.pengguna.email}</Teks>
-            <Teks ukuran={15} warna={W.biruMuda}>{guru ? 'Guru' : 'Siswa'}{s.pengguna.sekolah ? ` · ${s.pengguna.sekolah}` : ''}</Teks>
+            {offline ? (
+              <Teks ukuran={15} warna={W.biruMuda}>Main offline (tanpa akun)</Teks>
+            ) : (
+              <>
+                <Teks ukuran={15} warna={W.biruMuda}>{s.pengguna.email}</Teks>
+                <Teks ukuran={15} warna={W.biruMuda}>{guru ? 'Guru' : 'Siswa'}{s.pengguna.sekolah ? ` · ${s.pengguna.sekolah}` : ''}</Teks>
+              </>
+            )}
             <Pressable onPress={() => { setNama(s.pengguna.nama); setUbahNama(true); }} accessibilityRole="button">
               <Judul ukuran={8} warna={W.emas}>UBAH NAMA</Judul>
             </Pressable>
@@ -139,15 +146,29 @@ export default function Profil() {
               )}
             </Kotak>
 
-            <JudulBagian>SINKRON</JudulBagian>
-            <Kotak isi={{ gap: 8 }}>
-              <Teks ukuran={16}>
-                {antrian ? 'Ada progres yang belum terkirim ke server. Progres tetap aman di perangkat ini.' : 'Semua progres sudah tersimpan di server.'}
-              </Teks>
-              {sink.terakhir ? <Teks ukuran={14} warna={W.abu3}>{`Terakhir sinkron: ${waktuSingkat(sink.terakhir)}`}</Teks> : null}
-              {sink.galat ? <Teks ukuran={14} warna={W.merah}>{sink.galat}</Teks> : null}
-              <Tombol kecil varian="navy" label="SINKRONKAN SEKARANG" memuat={sink.jalan} onPress={() => sinkron()} />
-            </Kotak>
+            {offline ? (
+              <>
+                <JudulBagian>AKUN</JudulBagian>
+                <Kotak isi={{ gap: 10 }}>
+                  <Teks ukuran={16}>Kamu main tanpa akun. Progres hanya tersimpan di perangkat ini, jadi akan hilang kalau aplikasi dihapus atau ganti HP.</Teks>
+                  <Teks ukuran={16} warna={W.teksRedup}>Daftar atau masuk untuk menyimpan progres di server dan ikut Mode Kelas. Progres offline-mu ikut pindah ke akun.</Teks>
+                  <Tombol kecil label="DAFTAR AKUN" onPress={() => router.push({ pathname: '/masuk', params: { tab: 'daftar' } })} testID="profil-daftar" />
+                  <Tombol kecil varian="navy" label="SUDAH PUNYA AKUN" onPress={() => router.push('/masuk')} />
+                </Kotak>
+              </>
+            ) : (
+              <>
+                <JudulBagian>SINKRON</JudulBagian>
+                <Kotak isi={{ gap: 8 }}>
+                  <Teks ukuran={16}>
+                    {antrian ? 'Ada progres yang belum terkirim ke server. Progres tetap aman di perangkat ini.' : 'Semua progres sudah tersimpan di server.'}
+                  </Teks>
+                  {sink.terakhir ? <Teks ukuran={14} warna={W.abu3}>{`Terakhir sinkron: ${waktuSingkat(sink.terakhir)}`}</Teks> : null}
+                  {sink.galat ? <Teks ukuran={14} warna={W.merah}>{sink.galat}</Teks> : null}
+                  <Tombol kecil varian="navy" label="SINKRONKAN SEKARANG" memuat={sink.jalan} onPress={() => sinkron()} />
+                </Kotak>
+              </>
+            )}
           </>
         ) : null}
 
@@ -177,7 +198,7 @@ export default function Profil() {
             </Pressable>
           ))}
         </View>
-        <Teks ukuran={15} warna={W.teksRedup}>Mengganti avatar butuh koneksi internet.</Teks>
+        {offline ? null : <Teks ukuran={15} warna={W.teksRedup}>Mengganti avatar butuh koneksi internet.</Teks>}
       </Lembar>
       <Lembar terbuka={ubahNama} tutup={() => setUbahNama(false)} judul="UBAH NAMA">
         <Isian label="NAMA" value={nama} onChangeText={setNama} maxLength={80} autoCapitalize="words" />
@@ -195,8 +216,14 @@ export default function Profil() {
           </View>
         ) : null}
       </Lembar>
-      <Lembar terbuka={yakinKeluar} tutup={() => setYakinKeluar(false)} judul="KELUAR DARI AKUN">
-        <Teks>{antrian ? 'Masih ada progres yang belum terkirim. Progres itu tetap tersimpan di perangkat ini dan akan dikirim saat kamu masuk lagi dengan akun yang sama.' : 'Progresmu sudah tersimpan di server.'}</Teks>
+      <Lembar terbuka={yakinKeluar} tutup={() => setYakinKeluar(false)} judul={offline ? 'KELUAR DARI MAIN OFFLINE' : 'KELUAR DARI AKUN'}>
+        <Teks>
+          {offline
+            ? 'Progres offline tetap tersimpan di perangkat ini. Pilih LANJUT OFFLINE di layar judul untuk melanjutkan.'
+            : antrian
+              ? 'Masih ada progres yang belum terkirim. Progres itu tetap tersimpan di perangkat ini dan akan dikirim saat kamu masuk lagi dengan akun yang sama.'
+              : 'Progresmu sudah tersimpan di server.'}
+        </Teks>
         <Tombol
           label="YA, KELUAR"
           varian="merah"

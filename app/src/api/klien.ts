@@ -4,8 +4,8 @@ import { bacaJson, simpanJson } from '../data/simpan';
 
 /*
  * Alamat server:
- * - Versi web di Vercel memakai alamat yang sama (/api diteruskan ke Railway), jadi boleh kosong.
- * - Aplikasi Android memakai EXPO_PUBLIC_API_URL, misalnya https://sqlidik-api.up.railway.app.
+ * - Versi web di Vercel memakai alamat yang sama (/api diteruskan ke project API di Vercel), jadi boleh kosong.
+ * - Aplikasi Android memakai EXPO_PUBLIC_API_URL, misalnya https://sqlidik-api.vercel.app.
  * - Alamat juga bisa diganti dari Pengaturan, berguna saat menguji dengan server di laptop.
  */
 const BAWAAN = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');

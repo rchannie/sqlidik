@@ -7,15 +7,32 @@ import { A } from '../../aset';
 import { api } from '../../api/klien';
 import { HudMenu, HudPemain, JudulBagian, Layar } from '../../komponen/layar';
 import { Bintang, Isian, Judul, Kode, Kotak, Label, Lembar, Pesan, Teks, Tombol } from '../../komponen/ui';
-import { KelasSiswa, Tugas, gabungKelas, keluarKelas, muatKelas, useToko } from '../../data/toko';
+import { KelasSiswa, Tugas, gabungKelas, keluarKelas, muatKelas, useOffline, useToko } from '../../data/toko';
 import { sisaWaktu, waktuSingkat } from '../../permainan/waktu';
 import { efek, useMusikLayar } from '../../suara/mesin';
 import { LEBAR_GURU, NAMA_KONSEP, W } from '../../tema';
 
 export default function Kelas() {
   const peran = useToko((k) => k.s?.pengguna.peran);
+  const offline = useOffline();
   useMusikLayar(peran === 'guru' ? null : 'musik_peta');
-  return peran === 'guru' ? <KelasGuru /> : <KelasSiswaLayar />;
+  return peran === 'guru' ? <KelasGuru /> : offline ? <KelasOffline /> : <KelasSiswaLayar />;
+}
+
+/** Pemain tanpa akun: Mode Kelas butuh server, jadi tampilkan ajakan daftar atau masuk. */
+function KelasOffline() {
+  return (
+    <Layar latar={A.latar.papan} atas={<HudPemain />}>
+      <Kotak warna={W.kertas} isi={{ gap: 12 }}>
+        <Label>MODE KELAS</Label>
+        <Judul ukuran={11}>BUTUH AKUN ONLINE</Judul>
+        <Teks>Kamu sedang main offline. Untuk gabung ke kelas gurumu, mengerjakan tugas, dan masuk papan peringkat, daftar atau masuk dulu saat ada internet.</Teks>
+        <Teks ukuran={15} warna={W.teksRedup}>Progres offline-mu ikut pindah ke akun, jadi tidak perlu mengulang dari awal.</Teks>
+        <Tombol label="DAFTAR AKUN" onPress={() => router.push({ pathname: '/masuk', params: { tab: 'daftar' } })} testID="kelas-daftar" />
+        <Tombol label="SUDAH PUNYA AKUN" varian="navy" kecil onPress={() => router.push('/masuk')} testID="kelas-masuk" />
+      </Kotak>
+    </Layar>
+  );
 }
 
 function StatusTugas({ t }: { t: Tugas }) {

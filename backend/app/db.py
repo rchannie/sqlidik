@@ -11,8 +11,8 @@ if DATABASE_URL.startswith("sqlite"):
     def _fk_sqlite(dbapi_con, _):
         dbapi_con.execute("PRAGMA foreign_keys=ON")
 else:
-    # Koneksi dibuka per permintaan supaya server di Railway bisa tidur saat sepi,
-    # dan jumlah koneksi ke pooler Supabase tetap kecil.
+    # Koneksi dibuka per permintaan karena server berjalan sebagai fungsi serverless di Vercel.
+    # Pooler Supabase (mode Transaction) yang menampung koneksinya, jadi prepared statement dimatikan.
     engine = create_engine(DATABASE_URL, poolclass=NullPool, connect_args={"prepare_threshold": None})
 
 SesiLokal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

@@ -3,7 +3,7 @@
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://GANTI-DENGAN-ALAMAT-RAILWAY/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://GANTI-DENGAN-ALAMAT-API/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

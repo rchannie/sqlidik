@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 from app.konten import harian_untuk, hari_ini
 
+from fastapi.testclient import TestClient
+
 from conftest import daftar, daftar_guru
 
 
@@ -172,3 +174,18 @@ def test_mode_kelas_lengkap(klien):
     assert len(saya["kelas"][0]["tugas"]) == 1
     kode_baru = klien.post(f"/api/guru/kelas/{k['id_kelas']}/kode-baru", headers=g).json()["kode_kelas"]
     assert kode_baru != kode
+
+
+def test_jaga_dan_vercel(klien, monkeypatch):
+    assert klien.get("/api/jaga").json() == {"ok": True}
+    import app.main as m
+    monkeypatch.setattr(m, "CRON_SECRET", "kunci-cron")
+    assert klien.get("/api/jaga").status_code == 401
+    assert klien.get("/api/jaga", headers={"Authorization": "Bearer kunci-cron"}).status_code == 200
+    # Di Vercel, server menolak jalan kalau DATABASE_URL atau JWT_SECRET belum diisi.
+    monkeypatch.setattr(m, "DI_VERCEL", True)
+    monkeypatch.setattr(m, "JWT_SEMENTARA", True)
+    import pytest
+    with pytest.raises(RuntimeError, match="belum diisi di Vercel"):
+        with TestClient(m.app):
+            pass

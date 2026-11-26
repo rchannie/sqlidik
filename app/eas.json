@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://GANTI-DENGAN-ALAMAT-RAILWAY"
+        "EXPO_PUBLIC_API_URL": "https://GANTI-DENGAN-ALAMAT-API"
       }
     },
     "production": {
@@ -19,7 +19,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://GANTI-DENGAN-ALAMAT-RAILWAY"
+        "EXPO_PUBLIC_API_URL": "https://GANTI-DENGAN-ALAMAT-API"
       }
     }
   }
