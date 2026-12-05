@@ -10,7 +10,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://GANTI-DENGAN-ALAMAT-API"
+        "EXPO_PUBLIC_API_URL": "https://sqlidik-api.vercel.app/"
       }
     },
     "production": {

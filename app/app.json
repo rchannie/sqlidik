@@ -10,7 +10,10 @@
     "backgroundColor": "#141826",
     "ios": {
       "bundleIdentifier": "id.sqlidik.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "id.sqlidik.app",
@@ -18,7 +21,10 @@
         "backgroundColor": "#1B1B2F",
         "foregroundImage": "./assets/images/adaptive-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "output": "single",
@@ -73,6 +79,16 @@
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": false
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": false
+        }
+      },
+      "eas": {
+        "projectId": "f6357bc0-fda5-4bec-9d00-3e852bf28896"
+      }
     }
   }
 }
